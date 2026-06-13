@@ -1,418 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import {
-  Dumbbell, Plus, Trophy, Calendar, Weight,
-  LogOut, TrendingUp, TrendingDown, Minus, Send, Zap, Crown
-} from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const getDiaActual = () => {
-  const n = new Date().getDay();
-  if (n === 1 || n === 4) return { id: 'pecho', texto: 'Pecho, Hombros y Tríceps' };
-  if (n === 2 || n === 5) return { id: 'espalda', texto: 'Espalda y Bíceps' };
-  if (n === 3 || n === 6) return { id: 'pierna', texto: 'Pierna y Abdomen' };
-  return { id: 'descanso', texto: 'Día de Descanso 😴' };
-};
+const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const DIAS_LABELS = { lunes: 'Lun', martes: 'Mar', 'miércoles': 'Mié', jueves: 'Jue', viernes: 'Vie', 'sábado': 'Sáb', domingo: 'Dom' };
+const getDiaHoy = () => DIAS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
+const USER_COLORS = ['#ef4444', '#3b82f6', '#f59e0b', '#22c55e', '#a855f7'];
 
-// ── Animated counter hook ──────────────────────────────────────────────────
-function useCounter(target, duration = 800) {
-  const [val, setVal] = useState(0);
-  useEffect(() => {
-    if (!target) return;
-    let start = null;
-    const step = (ts) => {
-      if (!start) start = ts;
-      const p = Math.min((ts - start) / duration, 1);
-      setVal(+(target * p).toFixed(1));
-      if (p < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }, [target]);
-  return val;
-}
-
-// ── Shared CSS injected once ───────────────────────────────────────────────
-const GLOBAL_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@400;500;600;700&display=swap');
-
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-  :root {
-    --bg:      #080A0E;
-    --surface: #0F1318;
-    --card:    #141920;
-    --border:  #1E2530;
-    --border2: #252E3A;
-    --red:     #C8102E;
-    --red-dim: #8B0B1F;
-    --orange:  #FF6B00;
-    --gold:    #D4AF37;
-    --gold-dim:#8F7420;
-    --text:    #F0F4F8;
-    --muted:   #5A6677;
-    --muted2:  #3A4552;
-  }
-
-  body { background: var(--bg); color: var(--text);
-    font-family: 'Barlow', sans-serif; -webkit-font-smoothing: antialiased; }
-
-  .gb-root { min-height: 100vh; background: var(--bg); }
-
-  /* ── Header ── */
-  .gb-header {
-    position: sticky; top: 0; z-index: 50;
-    background: rgba(8,10,14,0.92);
-    backdrop-filter: blur(14px);
-    border-bottom: 1px solid var(--border);
-    padding: 0 1rem;
-    height: 56px;
-    display: flex; align-items: center;
-  }
-  .gb-header-inner {
-    max-width: 680px; width: 100%; margin: 0 auto;
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .gb-logo {
-    display: flex; align-items: center; gap: 8px;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 900; font-size: 1.35rem; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--text);
-  }
-  .gb-logo svg { color: var(--red); }
-  .gb-user-name {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: .85rem; letter-spacing: .1em;
-    text-transform: uppercase; color: var(--red);
-  }
-  .gb-logout {
-    display: flex; align-items: center; gap: 4px;
-    background: none; border: none; cursor: pointer;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 700; font-size: .75rem; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--muted);
-    transition: color .2s;
-  }
-  .gb-logout:hover { color: var(--red); }
-
-  /* ── Main ── */
-  .gb-main { max-width: 680px; margin: 0 auto; padding: 1.25rem 1rem 5rem; }
-
-  /* ── Day Banner ── */
-  .gb-day-banner {
-    position: relative; overflow: hidden;
-    border-radius: 14px; border: 1px solid var(--border2);
-    background: var(--surface);
-    padding: 1rem 1.25rem;
-    display: flex; align-items: center; gap: 12px;
-    margin-bottom: 1rem;
-  }
-  .gb-day-banner.active {
-    background: linear-gradient(135deg, #1A060E 0%, #0F1318 60%);
-    border-color: var(--red-dim);
-  }
-  .gb-day-banner::before {
-    content: '';
-    position: absolute; right: -30px; top: -30px;
-    width: 120px; height: 120px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(200,16,46,.12) 0%, transparent 70%);
-    pointer-events: none;
-  }
-  .gb-day-label {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 700; font-size: .65rem; letter-spacing: .18em;
-    text-transform: uppercase; color: var(--muted); margin-bottom: 2px;
-  }
-  .gb-day-text {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: 1.1rem; letter-spacing: .04em;
-    text-transform: uppercase;
-  }
-  .gb-day-text.active { color: var(--text); }
-  .gb-day-text.rest { color: var(--muted); }
-
-  /* ── Tabs ── */
-  .gb-tabs { display: flex; gap: 6px; margin-bottom: 1.25rem; }
-  .gb-tab {
-    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 10px 0; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--surface); cursor: pointer;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase;
-    color: var(--muted); transition: all .18s;
-  }
-  .gb-tab:hover { color: var(--text); border-color: var(--border2); }
-  .gb-tab.active {
-    background: var(--red); border-color: var(--red);
-    color: #fff;
-    box-shadow: 0 0 18px rgba(200,16,46,.35);
-  }
-
-  /* ── Cards ── */
-  .gb-card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 14px; padding: 1.25rem;
-    margin-bottom: 1rem;
-  }
-  .gb-card-title {
-    display: flex; align-items: center; gap: 7px;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: .7rem; letter-spacing: .18em;
-    text-transform: uppercase; color: var(--muted);
-    margin-bottom: 1rem;
-  }
-  .gb-card-title svg { color: var(--red); }
-
-  /* ── Form elements ── */
-  .gb-label {
-    display: block;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 700; font-size: .65rem; letter-spacing: .18em;
-    text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
-  }
-  .gb-select, .gb-input {
-    width: 100%; background: var(--card); border: 1px solid var(--border2);
-    border-radius: 10px; padding: 12px 14px; color: var(--text);
-    font-family: 'Barlow', sans-serif; font-weight: 600; font-size: .95rem;
-    outline: none; transition: border-color .18s, box-shadow .18s;
-    appearance: none;
-  }
-  .gb-select:focus, .gb-input:focus {
-    border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,.15);
-  }
-  .gb-input-big {
-    text-align: center;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 900; font-size: 2.2rem; letter-spacing: .02em;
-  }
-  .gb-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-
-  /* ── Hint box ── */
-  .gb-hint {
-    display: flex; align-items: center; gap: 10px;
-    background: var(--card); border: 1px solid #2A2010;
-    border-radius: 10px; padding: 10px 14px;
-  }
-  .gb-hint svg { color: var(--gold); flex-shrink: 0; }
-  .gb-hint-text { font-size: .8rem; color: var(--muted); line-height: 1.4; }
-  .gb-hint-text strong { color: #F0CF70; font-weight: 700; }
-
-  /* ── Primary button ── */
-  .gb-btn {
-    width: 100%; background: var(--red); border: none; border-radius: 10px;
-    color: #fff; cursor: pointer; padding: 14px;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 900; font-size: .9rem; letter-spacing: .14em; text-transform: uppercase;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    transition: background .18s, transform .1s, box-shadow .18s;
-    box-shadow: 0 4px 20px rgba(200,16,46,.28);
-  }
-  .gb-btn:hover:not(:disabled) {
-    background: #E0122F; transform: translateY(-1px);
-    box-shadow: 0 6px 24px rgba(200,16,46,.42);
-  }
-  .gb-btn:active:not(:disabled) { transform: translateY(0); }
-  .gb-btn:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
-
-  /* ── History rows ── */
-  .gb-row {
-    display: flex; align-items: center; justify-content: space-between;
-    background: var(--card); border-radius: 10px; padding: 11px 14px;
-    transition: background .15s;
-  }
-  .gb-row:hover { background: #191F28; }
-  .gb-row-name { font-weight: 600; font-size: .9rem; color: var(--text); }
-  .gb-row-sub { font-size: .75rem; color: var(--muted); margin-top: 1px; }
-  .gb-row-weight {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 900; font-size: 1.2rem; color: var(--red);
-  }
-  .gb-row-reps { font-size: .82rem; color: var(--muted); }
-
-  /* ── Competition ── */
-  .gb-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }
-  .gb-legend-pill {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;
-    padding: 4px 12px; border-radius: 20px;
-    background: var(--card); border: 1px solid var(--border2);
-  }
-
-  .gb-group-header {
-    padding: 10px 16px; border-bottom: 1px solid var(--border);
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: .7rem; letter-spacing: .18em; text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .gb-exercise-row { padding: 16px; }
-  .gb-exercise-name {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: 1rem; letter-spacing: .04em; text-transform: uppercase;
-    color: var(--text); margin-bottom: 10px;
-  }
-
-  /* ── PR Bar cards ── */
-  .gb-pr-grid { display: flex; flex-direction: column; gap: 8px; }
-
-  .gb-pr-user {
-    display: flex; align-items: center; gap: 0;
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 10px; overflow: hidden; position: relative;
-    transition: border-color .2s;
-  }
-  .gb-pr-user.leader { border-color: var(--gold-dim); }
-
-  .gb-pr-user-label {
-    width: 100px; flex-shrink: 0; padding: 10px 12px;
-    display: flex; align-items: center; gap: 6px;
-    border-right: 1px solid var(--border);
-  }
-  .gb-pr-user-name {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 800; font-size: .82rem; letter-spacing: .06em; text-transform: uppercase;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-
-  .gb-pr-bar-wrap {
-    flex: 1; padding: 10px 12px; position: relative; display: flex; align-items: center; gap: 10px;
-  }
-  .gb-pr-track {
-    flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden;
-  }
-  .gb-pr-fill {
-    height: 100%; border-radius: 3px;
-    transition: width .9s cubic-bezier(.16,1,.3,1);
-  }
-  .gb-pr-value {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 900; font-size: 1rem; min-width: 54px; text-align: right;
-  }
-  .gb-pr-reps { font-size: .72rem; color: var(--muted); margin-top: 1px; white-space: nowrap; }
-
-  .gb-crown-icon { color: var(--gold); flex-shrink: 0; }
-  .gb-empty { text-align: center; padding: 2.5rem 1rem; }
-  .gb-empty-emoji { font-size: 2.5rem; margin-bottom: .75rem; }
-  .gb-empty-text { font-size: .88rem; color: var(--muted); line-height: 1.5; }
-
-  /* ── Login / Setup ── */
-  .gb-auth { min-height: 100vh; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 1rem; }
-  .gb-auth-box { width: 100%; max-width: 360px; }
-  .gb-auth-logo {
-    text-align: center; margin-bottom: 2.5rem;
-  }
-  .gb-auth-icon {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 80px; height: 80px; border-radius: 20px;
-    background: var(--surface); border: 1px solid var(--border2);
-    margin-bottom: 1rem;
-    box-shadow: 0 0 32px rgba(200,16,46,.15);
-  }
-  .gb-auth-icon svg { color: var(--red); }
-  .gb-auth-title {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 900; font-size: 2rem; letter-spacing: .1em; text-transform: uppercase;
-    color: var(--text);
-  }
-  .gb-auth-sub { font-size: .85rem; color: var(--muted); margin-top: 4px; }
-  .gb-auth-sent {
-    background: var(--surface); border: 1px solid #1A3A1A; border-radius: 14px;
-    padding: 1.5rem; text-align: center;
-  }
-  .gb-auth-sent-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 1.2rem; color: var(--text); margin-bottom: .5rem; }
-  .gb-auth-sent-text { font-size: .85rem; color: var(--muted); line-height: 1.5; }
-
-  /* ── Divider list ── */
-  .gb-divide > * + * { border-top: 1px solid rgba(30,37,48,.7); }
-
-  /* ── Spinner ── */
-  .gb-spin {
-    min-height: 100vh; background: var(--bg);
-    display: flex; align-items: center; justify-content: center;
-  }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
-  .gb-spin svg { color: var(--red); animation: pulse 1.2s ease-in-out infinite; }
-
-  /* ── Series today counter badge ── */
-  .gb-series-badge {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 20px; height: 20px; border-radius: 50%;
-    background: var(--red); font-size: .65rem; font-weight: 900; color: #fff;
-    font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0;
-  }
-
-  /* ── Scrollbar ── */
-  ::-webkit-scrollbar { width: 6px; }
-  ::-webkit-scrollbar-track { background: var(--bg); }
-  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
-
-  @media (max-width: 480px) {
-    .gb-pr-user-label { width: 80px; }
-    .gb-tabs .gb-tab span { display: none; }
-  }
-`;
-
-function InjectStyles() {
-  useEffect(() => {
-    const id = 'gb-styles';
-    if (!document.getElementById(id)) {
-      const el = document.createElement('style');
-      el.id = id; el.textContent = GLOBAL_CSS;
-      document.head.appendChild(el);
-    }
-  }, []);
-  return null;
-}
-
-// ── User color system ──────────────────────────────────────────────────────
-const USER_COLORS = [
-  { text: '#C8102E', bar: '#C8102E', barBg: 'rgba(200,16,46,.18)' },
-  { text: '#4A9EFF', bar: '#4A9EFF', barBg: 'rgba(74,158,255,.18)' },
-  { text: '#38D68A', bar: '#38D68A', barBg: 'rgba(56,214,138,.18)' },
-  { text: '#FF8C00', bar: '#FF8C00', barBg: 'rgba(255,140,0,.18)' },
-];
-
-// ── PRBar component ────────────────────────────────────────────────────────
-function PRBar({ nombre, record, maxPeso, color, isLeader, isSelf }) {
-  const pct = record ? (record.peso / maxPeso) * 100 : 0;
-  const animatedPeso = useCounter(record ? record.peso : 0, 900);
-  return (
-    <div className={`gb-pr-user${isLeader ? ' leader' : ''}`}>
-      <div className="gb-pr-user-label">
-        {isLeader && <Crown size={12} className="gb-crown-icon" />}
-        <span className="gb-pr-user-name" style={{ color: color.text }}>
-          {nombre}{isSelf ? ' ★' : ''}
-        </span>
-      </div>
-      <div className="gb-pr-bar-wrap">
-        {record ? (
-          <>
-            <div className="gb-pr-track">
-              <div className="gb-pr-fill" style={{ width: `${pct}%`, background: isLeader ? 'var(--gold)' : color.bar }} />
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div className="gb-pr-value" style={{ color: isLeader ? 'var(--gold)' : color.text }}>
-                {animatedPeso}kg
-              </div>
-              <div className="gb-pr-reps">× {record.reps} reps</div>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="gb-pr-track">
-              <div className="gb-pr-fill" style={{ width: '0%', background: color.bar }} />
-            </div>
-            <div className="gb-pr-value" style={{ color: '#3A4552' }}>—</div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── LoginScreen ────────────────────────────────────────────────────────────
+// ─── LOGIN ───────────────────────────────────────────────────────────────────
 function LoginScreen() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
@@ -420,50 +18,39 @@ function LoginScreen() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin }
-    });
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
     setLoading(false);
-    if (error) { alert('Error: ' + error.message); return; }
+    if (error) { alert(error.message); return; }
     setSent(true);
   };
 
   return (
-    <div className="gb-auth">
-      <div className="gb-auth-box">
-        <div className="gb-auth-logo">
-          <div className="gb-auth-icon"><Dumbbell size={38} /></div>
-          <div className="gb-auth-title">Gymbro</div>
-          <div className="gb-auth-sub">Tracker de la manada 🐺</div>
+    <div style={{ minHeight: '100vh', background: '#0a0a0f', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', fontFamily: 'system-ui, sans-serif' }}>
+      <div style={{ width: '100%', maxWidth: '360px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '48px' }}>
+          <div style={{ width: '80px', height: '80px', background: 'linear-gradient(135deg, #ef4444, #b91c1c)', borderRadius: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '36px' }}>🏋️</div>
+          <h1 style={{ color: '#fff', fontSize: '32px', fontWeight: '900', margin: '0 0 4px', letterSpacing: '-1px', textTransform: 'uppercase' }}>GYMBRO</h1>
+          <p style={{ color: '#6b7280', fontSize: '14px', margin: 0 }}>Tracker de la manada 🐺</p>
         </div>
         {!sent ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div>
-              <label className="gb-label">Tu correo</label>
-              <input
-                className="gb-select" type="email" placeholder="tucorreo@gmail.com"
-                value={email} onChange={e => setEmail(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleLogin(e)}
-                style={{ fontFamily: 'Barlow, sans-serif' }}
-              />
+              <label style={{ display: 'block', color: '#9ca3af', fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: '8px' }}>Tu correo</label>
+              <input type="email" placeholder="tucorreo@gmail.com" value={email} onChange={e => setEmail(e.target.value)} required
+                style={{ width: '100%', background: '#16171f', border: '1px solid #2a2b35', borderRadius: '14px', padding: '14px 16px', color: '#fff', fontSize: '15px', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }} />
             </div>
-            <button className="gb-btn" disabled={loading} onClick={handleLogin}>
-              {loading ? 'Enviando...' : <><Send size={16} /> Entrar con Magic Link</>}
+            <button type="submit" disabled={loading}
+              style={{ background: loading ? '#374151' : 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', borderRadius: '14px', padding: '16px', color: '#fff', fontSize: '15px', fontWeight: '800', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              {loading ? 'Enviando...' : '⚡ Entrar con Magic Link'}
             </button>
-            <p style={{ textAlign: 'center', fontSize: '.75rem', color: 'var(--muted)', marginTop: 4 }}>
-              Sin contraseña — te mandamos un link al correo.
-            </p>
-          </div>
+            <p style={{ color: '#4b5563', fontSize: '12px', textAlign: 'center', margin: '4px 0 0' }}>Sin contraseña — te mandamos un link al correo.</p>
+          </form>
         ) : (
-          <div className="gb-auth-sent">
-            <div style={{ fontSize: '2.5rem', marginBottom: 10 }}>📬</div>
-            <div className="gb-auth-sent-title">Revisa tu correo</div>
-            <p className="gb-auth-sent-text">
-              Mandamos un link a <strong style={{ color: 'var(--red)' }}>{email}</strong>.<br />Haz clic en él para entrar.
-            </p>
+          <div style={{ background: '#16171f', border: '1px solid #166534', borderRadius: '20px', padding: '32px', textAlign: 'center' }}>
+            <div style={{ fontSize: '48px', marginBottom: '12px' }}>📬</div>
+            <h3 style={{ color: '#fff', fontWeight: '800', fontSize: '18px', margin: '0 0 8px' }}>Revisa tu correo</h3>
+            <p style={{ color: '#9ca3af', fontSize: '14px', margin: 0 }}>Link enviado a <span style={{ color: '#ef4444', fontWeight: '700' }}>{email}</span></p>
           </div>
         )}
       </div>
@@ -471,7 +58,7 @@ function LoginScreen() {
   );
 }
 
-// ── SetupNombre ────────────────────────────────────────────────────────────
+// ─── SETUP NOMBRE ─────────────────────────────────────────────────────────────
 function SetupNombre({ userId, onDone }) {
   const [nombre, setNombre] = useState('');
   const [loading, setLoading] = useState(false);
@@ -482,28 +69,78 @@ function SetupNombre({ userId, onDone }) {
     setLoading(true);
     const { error } = await supabase.from('perfiles').insert([{ id: userId, nombre: nombre.trim() }]);
     setLoading(false);
-    if (error) { alert('Error: ' + error.message); return; }
+    if (error) { alert(error.message); return; }
     onDone(nombre.trim());
   };
 
   return (
-    <div className="gb-auth">
-      <div className="gb-auth-box">
-        <div className="gb-auth-logo">
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>💪</div>
-          <div className="gb-auth-title">Primera vez aquí</div>
-          <div className="gb-auth-sub">¿Cómo te va a conocer la manada?</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <input
-            className="gb-select" type="text" placeholder="Tu nombre o apodo"
-            value={nombre} onChange={e => setNombre(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleSubmit(e)}
-            maxLength={20} autoFocus
-            style={{ textAlign: 'center', fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, fontSize: '1.4rem', letterSpacing: '.04em', textTransform: 'uppercase' }}
-          />
-          <button className="gb-btn" disabled={loading} onClick={handleSubmit}>
+    <div style={{ minHeight: '100vh', background: '#0a0a0f', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', fontFamily: 'system-ui, sans-serif' }}>
+      <div style={{ width: '100%', maxWidth: '360px', textAlign: 'center' }}>
+        <div style={{ fontSize: '64px', marginBottom: '16px' }}>💪</div>
+        <h2 style={{ color: '#fff', fontSize: '26px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '-0.5px', margin: '0 0 8px' }}>Primera vez</h2>
+        <p style={{ color: '#6b7280', fontSize: '14px', margin: '0 0 32px' }}>¿Cómo te va a conocer la manada?</p>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <input type="text" placeholder="Tu nombre o apodo" value={nombre} onChange={e => setNombre(e.target.value)} maxLength={20} required autoFocus
+            style={{ background: '#16171f', border: '1px solid #2a2b35', borderRadius: '14px', padding: '16px', color: '#fff', fontSize: '20px', fontWeight: '800', textAlign: 'center', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box', width: '100%' }} />
+          <button type="submit" disabled={loading}
+            style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', borderRadius: '14px', padding: '16px', color: '#fff', fontSize: '15px', fontWeight: '800', cursor: 'pointer', textTransform: 'uppercase' }}>
             {loading ? 'Guardando...' : 'Entrar a la manada 🐺'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── MODAL CREAR EJERCICIO ────────────────────────────────────────────────────
+function ModalEjercicio({ onClose, onSave }) {
+  const [nombre, setNombre] = useState('');
+  const [grupo, setGrupo] = useState('');
+  const [dias, setDias] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const toggleDia = (dia) => setDias(prev => prev.includes(dia) ? prev.filter(d => d !== dia) : [...prev, dia]);
+
+  const handleSave = async () => {
+    if (!nombre.trim() || dias.length === 0) { alert('Pon un nombre y selecciona al menos un día.'); return; }
+    setLoading(true);
+    await onSave({ nombre: nombre.trim(), grupo_muscular: grupo, dias });
+    setLoading(false);
+    onClose();
+  };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 100, fontFamily: 'system-ui, sans-serif' }}>
+      <div style={{ background: '#16171f', border: '1px solid #2a2b35', borderRadius: '24px 24px 0 0', padding: '24px', width: '100%', maxWidth: '480px', boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <h3 style={{ color: '#fff', fontWeight: '900', fontSize: '18px', margin: 0, textTransform: 'uppercase' }}>Nuevo Ejercicio</h3>
+          <button onClick={onClose} style={{ background: '#2a2b35', border: 'none', color: '#9ca3af', width: '32px', height: '32px', borderRadius: '10px', cursor: 'pointer', fontSize: '16px' }}>✕</button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label style={{ display: 'block', color: '#6b7280', fontSize: '11px', fontWeight: '700', letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: '8px' }}>Nombre del ejercicio</label>
+            <input type="text" placeholder="Ej: Press de Banca" value={nombre} onChange={e => setNombre(e.target.value)} autoFocus
+              style={{ width: '100%', background: '#0d0e14', border: '1px solid #2a2b35', borderRadius: '12px', padding: '12px 14px', color: '#fff', fontSize: '15px', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+          </div>
+          <div>
+            <label style={{ display: 'block', color: '#6b7280', fontSize: '11px', fontWeight: '700', letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: '8px' }}>Grupo muscular (opcional)</label>
+            <input type="text" placeholder="Ej: Pecho, Espalda, Pierna..." value={grupo} onChange={e => setGrupo(e.target.value)}
+              style={{ width: '100%', background: '#0d0e14', border: '1px solid #2a2b35', borderRadius: '12px', padding: '12px 14px', color: '#fff', fontSize: '15px', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+          </div>
+          <div>
+            <label style={{ display: 'block', color: '#6b7280', fontSize: '11px', fontWeight: '700', letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: '8px' }}>¿Qué días lo haces?</label>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {DIAS.map(dia => (
+                <button key={dia} onClick={() => toggleDia(dia)}
+                  style={{ padding: '8px 12px', borderRadius: '10px', border: dias.includes(dia) ? '1px solid #ef4444' : '1px solid #2a2b35', background: dias.includes(dia) ? 'rgba(239,68,68,0.15)' : '#0d0e14', color: dias.includes(dia) ? '#ef4444' : '#6b7280', fontSize: '12px', fontWeight: '700', cursor: 'pointer', textTransform: 'capitalize', fontFamily: 'inherit' }}>
+                  {DIAS_LABELS[dia]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button onClick={handleSave} disabled={loading}
+            style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', borderRadius: '14px', padding: '16px', color: '#fff', fontSize: '14px', fontWeight: '800', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.5px', marginTop: '4px' }}>
+            {loading ? 'Guardando...' : '💾 Guardar Ejercicio'}
           </button>
         </div>
       </div>
@@ -511,353 +148,370 @@ function SetupNombre({ userId, onDone }) {
   );
 }
 
-// ── Main App ───────────────────────────────────────────────────────────────
+// ─── APP PRINCIPAL ────────────────────────────────────────────────────────────
 export default function App() {
   const [session, setSession] = useState(undefined);
   const [perfil, setPerfil] = useState(null);
   const [activeTab, setActiveTab] = useState('rutina');
-  const [ejercicios, setEjercicios] = useState([]);
+  const [misEjercicios, setMisEjercicios] = useState([]);
   const [selectedEjercicio, setSelectedEjercicio] = useState('');
   const [peso, setPeso] = useState('');
   const [reps, setReps] = useState('');
   const [historial, setHistorial] = useState([]);
   const [perfiles, setPerfiles] = useState({});
-  const [competencia, setCompetencia] = useState([]);
+  const [showModalEjercicio, setShowModalEjercicio] = useState(false);
+  const [rankingEjercicio, setRankingEjercicio] = useState('');
+  const [rankingData, setRankingData] = useState([]);
+  const [loadingRanking, setLoadingRanking] = useState(false);
 
-  const diaDeHoy = getDiaActual();
+  const diaHoy = getDiaHoy();
 
-  // ── All original logic — untouched ──────────────────────────────────────
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => setSession(session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => setSession(session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (session) {
-      fetchPerfil();
-      fetchEjercicios();
-      fetchHistorial();
-      fetchTodosPerfiles();
-    }
+    if (session) { fetchPerfil(); fetchMisEjercicios(); fetchHistorial(); fetchPerfiles(); }
   }, [session]);
-
-  useEffect(() => {
-    if (historial.length > 0 && Object.keys(perfiles).length > 0) calcularCompetencia();
-  }, [historial, perfiles]);
 
   const fetchPerfil = async () => {
     const { data } = await supabase.from('perfiles').select('*').eq('id', session.user.id).single();
     setPerfil(data || false);
   };
 
-  const fetchTodosPerfiles = async () => {
+  const fetchPerfiles = async () => {
     const { data } = await supabase.from('perfiles').select('*');
-    if (data) {
-      const map = {};
-      data.forEach(p => { map[p.id] = p.nombre; });
-      setPerfiles(map);
-    }
+    if (data) { const m = {}; data.forEach(p => { m[p.id] = p.nombre; }); setPerfiles(m); }
   };
 
-  const fetchEjercicios = async () => {
-    const { data } = await supabase.from('ejercicios').select('*');
+  const fetchMisEjercicios = async () => {
+    const { data } = await supabase.from('ejercicios_custom').select('*').eq('user_id', session.user.id).order('creado_en');
     if (data) {
-      setEjercicios(data);
-      const filtrados = data.filter(e => e.group_muscular === diaDeHoy.id);
-      if (filtrados.length > 0) setSelectedEjercicio(filtrados[0].id);
+      setMisEjercicios(data);
+      const hoy = data.filter(e => e.dias && e.dias.includes(getDiaHoy()));
+      if (hoy.length > 0) setSelectedEjercicio(hoy[0].id);
     }
   };
 
   const fetchHistorial = async () => {
-    const { data } = await supabase
-      .from('historial_pesos')
-      .select('id, peso, repeticiones, creado_en, user_id, ejercicio_id, ejercicios(id, nombre, group_muscular)')
-      .order('creado_en', { ascending: false });
+    const { data } = await supabase.from('historial_v2').select('*').eq('user_id', session.user.id).order('creado_en', { ascending: false });
     if (data) setHistorial(data);
   };
 
-  const calcularCompetencia = () => {
-    const porEjercicio = {};
-    historial.forEach(row => {
-      const nombre = row.ejercicios?.nombre;
-      const grupo = row.ejercicios?.group_muscular;
-      if (!nombre) return;
-      if (!porEjercicio[nombre]) porEjercicio[nombre] = { grupo, records: {} };
-      const actual = porEjercicio[nombre].records[row.user_id];
-      if (!actual || row.peso > actual.peso) {
-        porEjercicio[nombre].records[row.user_id] = { peso: row.peso, reps: row.repeticiones };
-      }
-    });
-    setCompetencia(Object.entries(porEjercicio));
+  const fetchRankingPorEjercicio = async (nombreEjercicio) => {
+    if (!nombreEjercicio) return;
+    setLoadingRanking(true);
+    const { data } = await supabase.from('historial_v2').select('user_id, peso, repeticiones').eq('ejercicio_nombre', nombreEjercicio);
+    if (data) {
+      const prs = {};
+      data.forEach(r => { if (!prs[r.user_id] || r.peso > prs[r.user_id]) prs[r.user_id] = r.peso; });
+      const sorted = Object.entries(prs).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      setRankingData(sorted);
+    }
+    setLoadingRanking(false);
+  };
+
+  const handleCrearEjercicio = async ({ nombre, grupo_muscular, dias }) => {
+    const { error } = await supabase.from('ejercicios_custom').insert([{ user_id: session.user.id, nombre, grupo_muscular, dias }]);
+    if (error) { alert(error.message); return; }
+    fetchMisEjercicios();
+  };
+
+  const handleEliminarEjercicio = async (id) => {
+    if (!confirm('¿Eliminar este ejercicio?')) return;
+    await supabase.from('ejercicios_custom').delete().eq('id', id);
+    fetchMisEjercicios();
   };
 
   const handleGuardarSerie = async (e) => {
     e.preventDefault();
     if (!selectedEjercicio || !peso || !reps) { alert('Completa todos los campos.'); return; }
-    const { error } = await supabase.from('historial_pesos').insert([{
+    const ejercicio = misEjercicios.find(e => e.id === parseInt(selectedEjercicio));
+    const { error } = await supabase.from('historial_v2').insert([{
+      user_id: session.user.id,
       ejercicio_id: parseInt(selectedEjercicio),
+      ejercicio_nombre: ejercicio?.nombre,
       peso: parseFloat(peso),
-      repeticiones: parseInt(reps),
-      user_id: session.user.id
+      repeticiones: parseInt(reps)
     }]);
-    if (error) { alert('Error: ' + error.message); return; }
+    if (error) { alert(error.message); return; }
     setPeso(''); setReps('');
     fetchHistorial();
   };
-  // ────────────────────────────────────────────────────────────────────────
 
   if (session === undefined || (session && perfil === null)) {
-    return (
-      <>
-        <InjectStyles />
-        <div className="gb-spin"><Dumbbell size={40} /></div>
-      </>
-    );
+    return <div style={{ minHeight: '100vh', background: '#0a0a0f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: '40px', height: '40px', border: '3px solid #ef4444', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>;
   }
-  if (!session) return <><InjectStyles /><LoginScreen /></>;
-  if (perfil === false) return (
-    <>
-      <InjectStyles />
-      <SetupNombre userId={session.user.id} onDone={(n) => { setPerfil({ nombre: n }); fetchTodosPerfiles(); }} />
-    </>
-  );
+  if (!session) return <LoginScreen />;
+  if (perfil === false) return <SetupNombre userId={session.user.id} onDone={(n) => { setPerfil({ nombre: n }); fetchPerfiles(); }} />;
 
-  const ejerciciosFiltrados = ejercicios.filter(e => e.group_muscular === diaDeHoy.id);
-  const ejercicioSeleccionadoNombre = ejercicios.find(e => e.id === parseInt(selectedEjercicio))?.nombre;
-  const ultimoPropio = historial.find(r => r.user_id === session.user.id && r.ejercicios?.nombre === ejercicioSeleccionadoNombre);
+  const ejerciciosHoy = misEjercicios.filter(e => e.dias && e.dias.includes(diaHoy));
+  const ejercicioSelObj = misEjercicios.find(e => e.id === parseInt(selectedEjercicio));
+  const ultimoPropio = historial.find(r => r.ejercicio_nombre === ejercicioSelObj?.nombre);
   const hoy = new Date().toDateString();
-  const seriesHoy = historial.filter(r => r.user_id === session.user.id && new Date(r.creado_en).toDateString() === hoy);
-  const grupoLabels = { pecho: 'Pecho, Hombros y Tríceps', espalda: 'Espalda y Bíceps', pierna: 'Pierna y Abdomen' };
-  const userIds = Object.keys(perfiles);
+  const seriesHoy = historial.filter(r => new Date(r.creado_en).toDateString() === hoy);
+  const todosNombresEjercicios = [...new Set(historial.map(r => r.ejercicio_nombre).filter(Boolean))];
+
+  const card = (extra = {}) => ({ background: '#16171f', border: '1px solid #1e2030', borderRadius: '20px', padding: '18px', marginBottom: '14px', ...extra });
+  const sectionLabel = { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', fontWeight: '800', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' };
 
   return (
-    <>
-      <InjectStyles />
-      <div className="gb-root">
-        {/* ── Header ── */}
-        <header className="gb-header">
-          <div className="gb-header-inner">
-            <div className="gb-logo">
-              <Dumbbell size={20} />
-              Gymbro
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <span className="gb-user-name">{perfil.nombre}</span>
-              <button className="gb-logout" onClick={() => supabase.auth.signOut()}>
-                <LogOut size={13} /> Salir
-              </button>
+    <div style={{ minHeight: '100vh', background: '#0a0a0f', color: '#fff', fontFamily: 'system-ui, sans-serif', paddingBottom: '32px' }}>
+      {showModalEjercicio && <ModalEjercicio onClose={() => setShowModalEjercicio(false)} onSave={handleCrearEjercicio} />}
+
+      {/* Header */}
+      <div style={{ background: '#0a0a0f', borderBottom: '1px solid #1a1b25', padding: '14px 20px', position: 'sticky', top: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ width: '34px', height: '34px', background: 'linear-gradient(135deg, #ef4444, #b91c1c)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>🏋️</div>
+          <span style={{ fontWeight: '900', fontSize: '18px', letterSpacing: '-0.5px', textTransform: 'uppercase' }}>GYMBRO</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#16171f', border: '1px solid #1e2030', borderRadius: '20px', padding: '5px 12px' }}>
+            <div style={{ width: '7px', height: '7px', background: '#22c55e', borderRadius: '50%' }} />
+            <span style={{ color: '#ef4444', fontSize: '13px', fontWeight: '800' }}>{perfil.nombre}</span>
+          </div>
+          <button onClick={() => supabase.auth.signOut()} style={{ background: 'transparent', border: '1px solid #2a2b35', borderRadius: '10px', padding: '6px 12px', color: '#6b7280', fontSize: '12px', fontWeight: '700', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'inherit' }}>Salir</button>
+        </div>
+      </div>
+
+      <div style={{ padding: '18px', maxWidth: '480px', margin: '0 auto' }}>
+
+        {/* Day Banner */}
+        <div style={{ background: 'linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.03))', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '18px', padding: '18px 20px', marginBottom: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{ width: '48px', height: '48px', background: 'rgba(239,68,68,0.15)', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>📅</div>
+          <div>
+            <div style={{ color: '#6b7280', fontSize: '10px', fontWeight: '700', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: '4px' }}>Hoy es {diaHoy}</div>
+            <div style={{ color: '#fff', fontSize: '15px', fontWeight: '800' }}>
+              {ejerciciosHoy.length > 0 ? `${ejerciciosHoy.length} ejercicio${ejerciciosHoy.length > 1 ? 's' : ''} programado${ejerciciosHoy.length > 1 ? 's' : ''}` : 'Sin ejercicios — ¡día libre! 😴'}
             </div>
           </div>
-        </header>
+        </div>
 
-        <main className="gb-main">
-          {/* ── Day Banner ── */}
-          <div className={`gb-day-banner ${diaDeHoy.id !== 'descanso' ? 'active' : ''}`}>
-            <Calendar size={18} style={{ color: diaDeHoy.id !== 'descanso' ? 'var(--red)' : 'var(--muted)', flexShrink: 0 }} />
-            <div>
-              <div className="gb-day-label">Hoy toca</div>
-              <div className={`gb-day-text ${diaDeHoy.id !== 'descanso' ? 'active' : 'rest'}`}>{diaDeHoy.texto}</div>
-            </div>
-          </div>
+        {/* Tabs */}
+        <div style={{ display: 'flex', gap: '6px', background: '#16171f', border: '1px solid #1e2030', borderRadius: '16px', padding: '5px', marginBottom: '18px' }}>
+          {[
+            { id: 'rutina', label: 'Rutina', icon: '🏋️' },
+            { id: 'ejercicios', label: 'Mis Ejercicios', icon: '📋' },
+            { id: 'historial', label: 'Historial', icon: '📊' },
+            { id: 'ranking', label: 'Ranking', icon: '🏆' },
+          ].map(tab => (
+            <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+              style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3px', padding: '8px 4px', borderRadius: '12px', border: 'none', cursor: 'pointer', fontSize: '10px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: 'inherit', transition: 'all 0.2s', background: activeTab === tab.id ? 'linear-gradient(135deg, #ef4444, #dc2626)' : 'transparent', color: activeTab === tab.id ? '#fff' : '#6b7280' }}>
+              <span style={{ fontSize: '16px' }}>{tab.icon}</span>
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-          {/* ── Tabs ── */}
-          <div className="gb-tabs">
-            {[
-              { id: 'rutina', label: 'Rutina', icon: Dumbbell },
-              { id: 'historial', label: 'Historial', icon: Trophy },
-              { id: 'competencia', label: 'Ranking', icon: Crown },
-            ].map(tab => (
-              <button key={tab.id} className={`gb-tab ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}>
-                <tab.icon size={15} />
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* ══════════════ RUTINA ══════════════ */}
-          {activeTab === 'rutina' && (
-            <div>
-              <div className="gb-card">
-                <div className="gb-card-title">
-                  <Plus size={14} /> Registrar Serie
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div>
-                    <label className="gb-label">Ejercicio</label>
-                    <select className="gb-select" value={selectedEjercicio} onChange={e => setSelectedEjercicio(e.target.value)}>
-                      {ejerciciosFiltrados.length === 0
-                        ? <option value="">No hay ejercicios para hoy 😴</option>
-                        : ejerciciosFiltrados.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)
-                      }
-                    </select>
-                  </div>
-
-                  {ultimoPropio && (
-                    <div className="gb-hint">
-                      <Zap size={15} />
-                      <span className="gb-hint-text">
-                        Última vez: <strong>{ultimoPropio.peso}kg × {ultimoPropio.repeticiones} reps</strong> — supéralo 💪
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="gb-grid-2">
-                    <div>
-                      <label className="gb-label">Peso (kg)</label>
-                      <input className="gb-input gb-input-big" type="number" step="any" placeholder="0"
-                        value={peso} onChange={e => setPeso(e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="gb-label">Reps</label>
-                      <input className="gb-input gb-input-big" type="number" placeholder="0"
-                        value={reps} onChange={e => setReps(e.target.value)} />
-                    </div>
-                  </div>
-
-                  <button className="gb-btn" disabled={ejerciciosFiltrados.length === 0} onClick={handleGuardarSerie}>
-                    <Weight size={16} /> Guardar Serie
-                  </button>
-                </div>
+        {/* ═══ TAB: RUTINA ═══ */}
+        {activeTab === 'rutina' && (
+          <>
+            {misEjercicios.length === 0 ? (
+              <div style={card({ textAlign: 'center', padding: '40px 20px' })}>
+                <div style={{ fontSize: '48px', marginBottom: '12px' }}>📋</div>
+                <p style={{ color: '#9ca3af', fontSize: '15px', fontWeight: '700', margin: '0 0 16px' }}>Aún no tienes ejercicios</p>
+                <button onClick={() => setActiveTab('ejercicios')} style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', borderRadius: '12px', padding: '12px 20px', color: '#fff', fontSize: '13px', fontWeight: '800', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'inherit' }}>
+                  Crear mis ejercicios →
+                </button>
               </div>
-
-              <div className="gb-card">
-                <div className="gb-card-title">
-                  <Trophy size={14} />
-                  <span>Series de Hoy</span>
-                  {seriesHoy.length > 0 && <span className="gb-series-badge">{seriesHoy.length}</span>}
+            ) : (
+              <>
+                <div style={card()}>
+                  <div style={sectionLabel}><span>➕</span> Registrar Serie</div>
+                  <form onSubmit={handleGuardarSerie} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div>
+                      <label style={{ display: 'block', color: '#6b7280', fontSize: '11px', fontWeight: '700', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '8px' }}>Ejercicio</label>
+                      <select value={selectedEjercicio} onChange={e => setSelectedEjercicio(e.target.value)}
+                        style={{ width: '100%', background: '#0d0e14', border: '1px solid #2a2b35', borderRadius: '12px', padding: '12px 14px', color: '#fff', fontSize: '14px', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }}>
+                        {ejerciciosHoy.length > 0 && <optgroup label={`— Hoy (${diaHoy}) —`}>{ejerciciosHoy.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</optgroup>}
+                        {misEjercicios.filter(e => !e.dias?.includes(diaHoy)).length > 0 && <optgroup label="— Otros días —">{misEjercicios.filter(e => !e.dias?.includes(diaHoy)).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</optgroup>}
+                      </select>
+                    </div>
+                    {ultimoPropio && (
+                      <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '12px', padding: '11px 14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <span style={{ fontSize: '18px' }}>⚡</span>
+                        <div>
+                          <div style={{ color: '#6b7280', fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Tu PR anterior</div>
+                          <div style={{ color: '#f59e0b', fontSize: '15px', fontWeight: '800' }}>{ultimoPropio.peso}kg × {ultimoPropio.repeticiones} reps</div>
+                        </div>
+                      </div>
+                    )}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      {[{ label: 'Peso (kg)', val: peso, set: setPeso, step: 'any' }, { label: 'Reps', val: reps, set: setReps, step: '1' }].map(({ label, val, set, step }) => (
+                        <div key={label}>
+                          <label style={{ display: 'block', color: '#6b7280', fontSize: '11px', fontWeight: '700', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '8px' }}>{label}</label>
+                          <input type="number" step={step} placeholder="0" value={val} onChange={e => set(e.target.value)}
+                            style={{ width: '100%', background: '#0d0e14', border: '1px solid #2a2b35', borderRadius: '12px', padding: '14px', color: '#fff', fontSize: '28px', fontWeight: '900', textAlign: 'center', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+                        </div>
+                      ))}
+                    </div>
+                    <button type="submit" style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', borderRadius: '14px', padding: '15px', color: '#fff', fontSize: '14px', fontWeight: '800', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'inherit' }}>
+                      💾 Guardar Serie
+                    </button>
+                  </form>
                 </div>
-                {seriesHoy.length === 0 ? (
-                  <div className="gb-empty">
-                    <div className="gb-empty-emoji">🏋️</div>
-                    <div className="gb-empty-text">Nada registrado hoy.<br />¡A levantar!</div>
+
+                <div style={card()}>
+                  <div style={{ ...sectionLabel, justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span>🔥</span> Series de Hoy</div>
+                    {seriesHoy.length > 0 && <span style={{ background: 'rgba(239,68,68,0.15)', color: '#ef4444', borderRadius: '20px', padding: '2px 10px', fontSize: '12px' }}>{seriesHoy.length}</span>}
                   </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {seriesHoy.map(row => {
-                      const anterior = historial.find(r => r.user_id === session.user.id && r.ejercicios?.nombre === row.ejercicios?.nombre && r.id !== row.id);
-                      const trend = anterior ? (row.peso > anterior.peso ? 'up' : row.peso < anterior.peso ? 'down' : 'same') : null;
+                  {seriesHoy.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '20px', color: '#4b5563', fontSize: '14px' }}>
+                      <div style={{ fontSize: '32px', marginBottom: '8px' }}>🏋️</div>Nada registrado hoy. ¡A levantar!
+                    </div>
+                  ) : (
+                    seriesHoy.map(row => {
+                      const ant = historial.find(r => r.ejercicio_nombre === row.ejercicio_nombre && r.id !== row.id);
+                      const trend = ant ? (row.peso > ant.peso ? '📈' : row.peso < ant.peso ? '📉' : '➡️') : null;
                       return (
-                        <div key={row.id} className="gb-row">
+                        <div key={row.id} style={{ background: '#0d0e14', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                           <div>
-                            <div className="gb-row-name">{row.ejercicios?.nombre}</div>
-                            {anterior && <div className="gb-row-sub">Anterior: {anterior.peso}kg × {anterior.repeticiones}</div>}
+                            <div style={{ fontSize: '14px', fontWeight: '700', color: '#e5e7eb' }}>{row.ejercicio_nombre}</div>
+                            {ant && <div style={{ fontSize: '11px', color: '#4b5563', marginTop: '2px' }}>Ant: {ant.peso}kg × {ant.repeticiones}</div>}
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span className="gb-row-weight">{row.peso}kg</span>
-                            <span className="gb-row-reps">× {row.repeticiones}</span>
-                            {trend === 'up' && <TrendingUp size={15} style={{ color: '#38D68A' }} />}
-                            {trend === 'down' && <TrendingDown size={15} style={{ color: 'var(--red)' }} />}
-                            {trend === 'same' && <Minus size={15} style={{ color: 'var(--muted2)' }} />}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ textAlign: 'right' }}>
+                              <span style={{ fontSize: '18px', fontWeight: '900', color: '#ef4444' }}>{row.peso}kg</span>
+                              <span style={{ fontSize: '13px', color: '#6b7280' }}> × {row.repeticiones}</span>
+                            </div>
+                            {trend && <span style={{ fontSize: '16px' }}>{trend}</span>}
                           </div>
                         </div>
                       );
-                    })}
-                  </div>
-                )}
+                    })
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {/* ═══ TAB: MIS EJERCICIOS ═══ */}
+        {activeTab === 'ejercicios' && (
+          <>
+            <button onClick={() => setShowModalEjercicio(true)}
+              style={{ width: '100%', background: 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', borderRadius: '14px', padding: '15px', color: '#fff', fontSize: '14px', fontWeight: '800', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'inherit', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+              ➕ Crear Nuevo Ejercicio
+            </button>
+
+            {misEjercicios.length === 0 ? (
+              <div style={card({ textAlign: 'center', padding: '40px 20px' })}>
+                <div style={{ fontSize: '48px', marginBottom: '12px' }}>📋</div>
+                <p style={{ color: '#6b7280', fontSize: '14px', margin: 0 }}>Aún no tienes ejercicios.<br />Crea el primero arriba. 💪</p>
               </div>
-            </div>
-          )}
-
-          {/* ══════════════ HISTORIAL ══════════════ */}
-          {activeTab === 'historial' && (
-            <div className="gb-card">
-              <div className="gb-card-title"><Trophy size={14} /> Mis Registros</div>
-              {historial.filter(r => r.user_id === session.user.id).length === 0 ? (
-                <div className="gb-empty">
-                  <div className="gb-empty-emoji">📋</div>
-                  <div className="gb-empty-text">Sin registros aún.<br />¡A levantar!</div>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {historial.filter(r => r.user_id === session.user.id).map(row => (
-                    <div key={row.id} className="gb-row">
-                      <div>
-                        <div className="gb-row-name">{row.ejercicios?.nombre}</div>
-                        <div className="gb-row-sub">
-                          {new Date(row.creado_en).toLocaleDateString('es', { day: '2-digit', month: 'short' })}
-                          {' · '}
-                          {new Date(row.creado_en).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </div>
-                      </div>
-                      <div>
-                        <span className="gb-row-weight">{row.peso}kg</span>
-                        <span className="gb-row-reps"> × {row.repeticiones}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ══════════════ COMPETENCIA ══════════════ */}
-          {activeTab === 'competencia' && (
-            <div>
-              <div className="gb-card">
-                <div className="gb-card-title"><Crown size={14} style={{ color: 'var(--gold)' }} /> Tabla de PRs</div>
-                <div className="gb-legend">
-                  {userIds.map((uid, i) => (
-                    <span key={uid} className="gb-legend-pill" style={{ color: USER_COLORS[i % USER_COLORS.length].text }}>
-                      {perfiles[uid]}{uid === session.user.id ? ' ★' : ''}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {['pecho', 'espalda', 'pierna'].map(grupo => {
-                const ejerciciosGrupo = competencia.filter(([, v]) => v.grupo === grupo);
-                if (ejerciciosGrupo.length === 0) return null;
+            ) : (
+              DIAS.map(dia => {
+                const ejerciciosDia = misEjercicios.filter(e => e.dias?.includes(dia));
+                if (ejerciciosDia.length === 0) return null;
                 return (
-                  <div key={grupo} className="gb-card" style={{ padding: 0, overflow: 'hidden' }}>
-                    <div className="gb-group-header">{grupoLabels[grupo]}</div>
-                    <div className="gb-divide">
-                      {ejerciciosGrupo.map(([ejercicio, data]) => {
-                        const maxPeso = Math.max(...Object.values(data.records).map(r => r.peso));
-                        return (
-                          <div key={ejercicio} className="gb-exercise-row">
-                            <div className="gb-exercise-name">{ejercicio}</div>
-                            <div className="gb-pr-grid">
-                              {userIds.map((uid, i) => {
-                                const record = data.records[uid];
-                                const nombre = perfiles[uid];
-                                if (!nombre) return null;
-                                const isLeader = record && record.peso === maxPeso;
-                                const isSelf = uid === session.user.id;
-                                return (
-                                  <PRBar
-                                    key={uid}
-                                    nombre={nombre}
-                                    record={record}
-                                    maxPeso={maxPeso}
-                                    color={USER_COLORS[i % USER_COLORS.length]}
-                                    isLeader={isLeader}
-                                    isSelf={isSelf}
-                                  />
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
+                  <div key={dia} style={card()}>
+                    <div style={{ ...sectionLabel, textTransform: 'capitalize' }}>
+                      <span>{dia === diaHoy ? '🔴' : '⚪'}</span>
+                      {dia} {dia === diaHoy && <span style={{ background: 'rgba(239,68,68,0.15)', color: '#ef4444', fontSize: '10px', padding: '2px 8px', borderRadius: '10px' }}>HOY</span>}
                     </div>
+                    {ejerciciosDia.map(e => (
+                      <div key={e.id} style={{ background: '#0d0e14', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                        <div>
+                          <div style={{ fontSize: '14px', fontWeight: '700', color: '#e5e7eb' }}>{e.nombre}</div>
+                          {e.grupo_muscular && <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '2px' }}>{e.grupo_muscular}</div>}
+                        </div>
+                        <button onClick={() => handleEliminarEjercicio(e.id)} style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', borderRadius: '8px', padding: '6px 10px', fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' }}>🗑️</button>
+                      </div>
+                    ))}
                   </div>
                 );
-              })}
+              })
+            )}
+          </>
+        )}
 
-              {competencia.length === 0 && (
-                <div className="gb-card">
-                  <div className="gb-empty">
-                    <div className="gb-empty-emoji">🏋️</div>
-                    <div className="gb-empty-text">Nadie ha registrado series aún.<br />¡Sean los primeros en la competencia!</div>
-                  </div>
+        {/* ═══ TAB: HISTORIAL ═══ */}
+        {activeTab === 'historial' && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
+              {[
+                { label: 'Total Series', value: historial.length, icon: '📋', color: '#3b82f6' },
+                { label: 'Volumen Total', value: Math.round(historial.reduce((s, r) => s + r.peso * r.repeticiones, 0) / 1000) + 'k kg', icon: '⚡', color: '#f59e0b' },
+              ].map(({ label, value, icon, color }) => (
+                <div key={label} style={{ background: '#16171f', border: '1px solid #1e2030', borderRadius: '16px', padding: '16px' }}>
+                  <div style={{ fontSize: '22px', marginBottom: '6px' }}>{icon}</div>
+                  <div style={{ fontSize: '22px', fontWeight: '900', color }}>{value}</div>
+                  <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{label}</div>
                 </div>
+              ))}
+            </div>
+            <div style={card()}>
+              <div style={sectionLabel}><span>📊</span> Mis Registros</div>
+              {historial.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '24px', color: '#4b5563', fontSize: '14px' }}>Sin registros aún. ¡A levantar!</div>
+              ) : (
+                historial.map(row => (
+                  <div key={row.id} style={{ background: '#0d0e14', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '700', color: '#e5e7eb' }}>{row.ejercicio_nombre}</div>
+                      <div style={{ fontSize: '11px', color: '#4b5563', marginTop: '2px' }}>
+                        {new Date(row.creado_en).toLocaleDateString('es', { day: '2-digit', month: 'short' })} · {new Date(row.creado_en).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </div>
+                    <div>
+                      <span style={{ fontSize: '17px', fontWeight: '900', color: '#ef4444' }}>{row.peso}kg</span>
+                      <span style={{ fontSize: '13px', color: '#6b7280' }}> × {row.repeticiones}</span>
+                    </div>
+                  </div>
+                ))
               )}
             </div>
-          )}
-        </main>
+          </>
+        )}
+
+        {/* ═══ TAB: RANKING ═══ */}
+        {activeTab === 'ranking' && (
+          <>
+            <div style={card()}>
+              <div style={sectionLabel}><span>🌍</span> Ranking Global por Ejercicio</div>
+              <p style={{ color: '#6b7280', fontSize: '13px', margin: '0 0 14px' }}>Selecciona un ejercicio para ver quién levanta más en el mundo.</p>
+              <select value={rankingEjercicio} onChange={e => { setRankingEjercicio(e.target.value); fetchRankingPorEjercicio(e.target.value); }}
+                style={{ width: '100%', background: '#0d0e14', border: '1px solid #2a2b35', borderRadius: '12px', padding: '12px 14px', color: rankingEjercicio ? '#fff' : '#6b7280', fontSize: '14px', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box', marginBottom: '16px' }}>
+                <option value="">— Selecciona un ejercicio —</option>
+                {todosNombresEjercicios.map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+
+              {loadingRanking ? (
+                <div style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>Cargando...</div>
+              ) : rankingEjercicio && rankingData.length > 0 ? (
+                <div>
+                  {rankingData.map(([uid, pr], i) => {
+                    const medals = ['🥇', '🥈', '🥉'];
+                    const isMe = uid === session.user.id;
+                    const nombre = perfiles[uid] || `Gymbro #${i + 1}`;
+                    const maxPr = rankingData[0][1];
+                    return (
+                      <div key={uid} style={{ display: 'flex', alignItems: 'center', gap: '12px', background: isMe ? 'rgba(239,68,68,0.08)' : '#0d0e14', border: isMe ? '1px solid rgba(239,68,68,0.2)' : '1px solid transparent', borderRadius: '12px', padding: '12px 14px', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '22px', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '5px' }}>
+                            <span style={{ fontWeight: '800', fontSize: '14px', color: isMe ? '#ef4444' : USER_COLORS[i % USER_COLORS.length] }}>{nombre}</span>
+                            {isMe && <span style={{ fontSize: '10px', background: 'rgba(239,68,68,0.15)', color: '#ef4444', borderRadius: '6px', padding: '2px 6px', fontWeight: '700' }}>TÚ</span>}
+                          </div>
+                          <div style={{ background: '#1e2030', borderRadius: '4px', height: '4px', overflow: 'hidden' }}>
+                            <div style={{ height: '100%', width: `${(pr / maxPr) * 100}%`, background: isMe ? '#ef4444' : USER_COLORS[i % USER_COLORS.length], borderRadius: '4px' }} />
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '18px', fontWeight: '900', color: isMe ? '#ef4444' : '#9ca3af', flexShrink: 0 }}>{pr}kg</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : rankingEjercicio ? (
+                <div style={{ textAlign: 'center', padding: '20px', color: '#4b5563', fontSize: '14px' }}>Sin datos para este ejercicio aún.</div>
+              ) : null}
+            </div>
+          </>
+        )}
       </div>
-    </>
+    </div>
   );
 }
