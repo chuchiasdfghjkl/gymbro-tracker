@@ -20,7 +20,7 @@ function LoginScreen() {
     setLoading(true);
     await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin }
+      options: { redirectTo: 'https://gymbro-tracker-gamma.vercel.app' }
     });
   };
 
