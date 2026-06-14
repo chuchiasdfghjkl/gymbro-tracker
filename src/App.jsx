@@ -12,17 +12,18 @@ const USER_COLORS = ['#ef4444','#3b82f6','#f59e0b','#22c55e','#a855f7'];
 const GRUPOS = ['Pecho','Espalda','Hombros','Bíceps','Tríceps','Pierna','Glúteos','Abdomen','Pantorrillas','Trapecio','Lumbares','Antebrazos','Cardio'];
 const GRUPO_EMOJI = { Pecho:'💪', Espalda:'🏋️', Hombros:'🎯', Bíceps:'💪', Tríceps:'💪', Pierna:'🦵', Glúteos:'🍑', Abdomen:'🔥', Pantorrillas:'🦵', Trapecio:'🏔️', Lumbares:'🔙', Antebrazos:'💪', Cardio:'❤️' };
 
+// ─── LOGIN CON GOOGLE ─────────────────────────────────────────────────────────
 function LoginScreen() {
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
-  const handleLogin = async (e) => {
-    e.preventDefault(); setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
-    setLoading(false);
-    if (error) { alert(error.message); return; }
-    setSent(true);
+
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin }
+    });
   };
+
   return (
     <div style={{ minHeight:'100vh', background:'#0a0a0f', display:'flex', alignItems:'center', justifyContent:'center', padding:'24px', fontFamily:'system-ui,sans-serif' }}>
       <div style={{ width:'100%', maxWidth:'360px' }}>
@@ -31,44 +32,43 @@ function LoginScreen() {
           <h1 style={{ color:'#fff', fontSize:'32px', fontWeight:'900', margin:'0 0 4px', letterSpacing:'-1px', textTransform:'uppercase' }}>GYMBRO</h1>
           <p style={{ color:'#6b7280', fontSize:'14px', margin:0 }}>Tracker de la manada 🐺</p>
         </div>
-        {!sent ? (
-          <form onSubmit={handleLogin} style={{ display:'flex', flexDirection:'column', gap:'12px' }}>
-            <div>
-              <label style={{ display:'block', color:'#9ca3af', fontSize:'11px', fontWeight:'700', letterSpacing:'1.5px', textTransform:'uppercase', marginBottom:'8px' }}>Tu correo</label>
-              <input type="email" placeholder="tucorreo@gmail.com" value={email} onChange={e => setEmail(e.target.value)} required
-                style={{ width:'100%', background:'#16171f', border:'1px solid #2a2b35', borderRadius:'14px', padding:'14px 16px', color:'#fff', fontSize:'15px', outline:'none', boxSizing:'border-box', fontFamily:'inherit' }} />
-            </div>
-            <button type="submit" disabled={loading}
-              style={{ background:loading?'#374151':'linear-gradient(135deg,#ef4444,#dc2626)', border:'none', borderRadius:'14px', padding:'16px', color:'#fff', fontSize:'15px', fontWeight:'800', cursor:'pointer', textTransform:'uppercase' }}>
-              {loading ? 'Enviando...' : '⚡ Entrar con Magic Link'}
-            </button>
-            <p style={{ color:'#4b5563', fontSize:'12px', textAlign:'center', margin:'4px 0 0' }}>Sin contraseña — te mandamos un link al correo.</p>
-          </form>
-        ) : (
-          <div style={{ background:'#16171f', border:'1px solid #166534', borderRadius:'20px', padding:'32px', textAlign:'center' }}>
-            <div style={{ fontSize:'48px', marginBottom:'12px' }}>📬</div>
-            <h3 style={{ color:'#fff', fontWeight:'800', fontSize:'18px', margin:'0 0 8px' }}>Revisa tu correo</h3>
-            <p style={{ color:'#9ca3af', fontSize:'14px', margin:0 }}>Link enviado a <span style={{ color:'#ef4444', fontWeight:'700' }}>{email}</span></p>
-          </div>
-        )}
+
+        <button onClick={handleGoogleLogin} disabled={loading}
+          style={{ width:'100%', background:'#fff', border:'none', borderRadius:'14px', padding:'16px', color:'#1a1a1a', fontSize:'15px', fontWeight:'800', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:'12px', boxShadow:'0 4px 24px rgba(0,0,0,0.3)' }}>
+          <svg width="20" height="20" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          {loading ? 'Redirigiendo...' : 'Entrar con Google'}
+        </button>
+
+        <p style={{ color:'#4b5563', fontSize:'12px', textAlign:'center', margin:'16px 0 0' }}>
+          Tu sesión quedará guardada en este dispositivo 🔒
+        </p>
       </div>
     </div>
   );
 }
 
-function SetupNombre({ userId, onDone }) {
-  const [nombre, setNombre] = useState('');
+// ─── SETUP NOMBRE ─────────────────────────────────────────────────────────────
+function SetupNombre({ userId, email, onDone }) {
+  const sugerido = email ? email.split('@')[0] : '';
+  const [nombre, setNombre] = useState(sugerido);
   const [loading, setLoading] = useState(false);
+
   const handleSubmit = async (e) => {
     e.preventDefault(); if (!nombre.trim()) return; setLoading(true);
     const { error } = await supabase.from('perfiles').insert([{ id: userId, nombre: nombre.trim() }]);
     setLoading(false); if (error) { alert(error.message); return; } onDone(nombre.trim());
   };
+
   return (
     <div style={{ minHeight:'100vh', background:'#0a0a0f', display:'flex', alignItems:'center', justifyContent:'center', padding:'24px', fontFamily:'system-ui,sans-serif' }}>
       <div style={{ width:'100%', maxWidth:'360px', textAlign:'center' }}>
         <div style={{ fontSize:'64px', marginBottom:'16px' }}>💪</div>
-        <h2 style={{ color:'#fff', fontSize:'26px', fontWeight:'900', textTransform:'uppercase', margin:'0 0 8px' }}>Primera vez</h2>
+        <h2 style={{ color:'#fff', fontSize:'26px', fontWeight:'900', textTransform:'uppercase', margin:'0 0 8px' }}>¡Bienvenido!</h2>
         <p style={{ color:'#6b7280', fontSize:'14px', margin:'0 0 32px' }}>¿Cómo te va a conocer la manada?</p>
         <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:'12px' }}>
           <input type="text" placeholder="Tu nombre o apodo" value={nombre} onChange={e => setNombre(e.target.value)} maxLength={20} required autoFocus
@@ -83,42 +83,50 @@ function SetupNombre({ userId, onDone }) {
   );
 }
 
-// Modal para agregar ejercicio desde biblioteca
+// ─── MODAL AGREGAR EJERCICIOS (centrado, selección múltiple) ──────────────────
 function ModalAgregarEjercicio({ biblioteca, misEjerciciosIds, onClose, onSave }) {
   const [grupoSel, setGrupoSel] = useState('Pecho');
   const [busqueda, setBusqueda] = useState('');
-  const [ejercicioSel, setEjercicioSel] = useState(null);
+  const [seleccionados, setSeleccionados] = useState([]);
   const [dias, setDias] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  const toggleEjercicio = (ej) => {
+    setSeleccionados(prev => prev.find(e => e.id === ej.id) ? prev.filter(e => e.id !== ej.id) : [...prev, ej]);
+  };
   const toggleDia = (dia) => setDias(prev => prev.includes(dia) ? prev.filter(d => d !== dia) : [...prev, dia]);
 
   const ejerciciosFiltrados = biblioteca.filter(e =>
-    e.grupo_muscular === grupoSel &&
-    e.nombre.toLowerCase().includes(busqueda.toLowerCase())
+    e.grupo_muscular === grupoSel && e.nombre.toLowerCase().includes(busqueda.toLowerCase())
   );
 
   const handleSave = async () => {
-    if (!ejercicioSel || dias.length === 0) { alert('Selecciona un ejercicio y al menos un día.'); return; }
+    if (seleccionados.length === 0 || dias.length === 0) { alert('Selecciona al menos un ejercicio y un día.'); return; }
     setLoading(true);
-    await onSave({ biblioteca_id: ejercicioSel.id, nombre: ejercicioSel.nombre, grupo_muscular: ejercicioSel.grupo_muscular, equipamiento: ejercicioSel.equipamiento, dias });
+    for (const ej of seleccionados) {
+      await onSave({ biblioteca_id: ej.id, nombre: ej.nombre, grupo_muscular: ej.grupo_muscular, equipamiento: ej.equipamiento || '', dias });
+    }
     setLoading(false);
     onClose();
   };
 
   return (
-    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'flex-end', justifyContent:'center', zIndex:100, fontFamily:'system-ui,sans-serif' }}>
-      <div style={{ background:'#16171f', border:'1px solid #2a2b35', borderRadius:'24px 24px 0 0', padding:'20px', width:'100%', maxWidth:'480px', boxSizing:'border-box', maxHeight:'90vh', overflowY:'auto' }}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'16px' }}>
-          <h3 style={{ color:'#fff', fontWeight:'900', fontSize:'18px', margin:0, textTransform:'uppercase' }}>Agregar Ejercicio</h3>
+    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, fontFamily:'system-ui,sans-serif', padding:'16px' }}>
+      <div style={{ background:'#16171f', border:'1px solid #2a2b35', borderRadius:'24px', padding:'20px', width:'100%', maxWidth:'460px', boxSizing:'border-box', maxHeight:'88vh', overflowY:'auto' }}>
+
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'14px' }}>
+          <div>
+            <h3 style={{ color:'#fff', fontWeight:'900', fontSize:'17px', margin:'0 0 2px', textTransform:'uppercase' }}>Agregar Ejercicios</h3>
+            {seleccionados.length > 0 && <span style={{ color:'#ef4444', fontSize:'12px', fontWeight:'700' }}>{seleccionados.length} seleccionado{seleccionados.length>1?'s':''}</span>}
+          </div>
           <button onClick={onClose} style={{ background:'#2a2b35', border:'none', color:'#9ca3af', width:'32px', height:'32px', borderRadius:'10px', cursor:'pointer', fontSize:'16px' }}>✕</button>
         </div>
 
-        {/* Scroll de grupos */}
-        <div style={{ display:'flex', gap:'8px', overflowX:'auto', paddingBottom:'12px', marginBottom:'12px' }}>
+        {/* Grupos */}
+        <div style={{ display:'flex', gap:'6px', overflowX:'auto', paddingBottom:'10px', marginBottom:'10px' }}>
           {GRUPOS.map(g => (
-            <button key={g} onClick={() => { setGrupoSel(g); setEjercicioSel(null); setBusqueda(''); }}
-              style={{ flexShrink:0, padding:'7px 14px', borderRadius:'20px', border:'none', cursor:'pointer', fontSize:'12px', fontWeight:'800', textTransform:'uppercase', fontFamily:'inherit', background:grupoSel===g?'#ef4444':'#0d0e14', color:grupoSel===g?'#fff':'#6b7280' }}>
+            <button key={g} onClick={() => { setGrupoSel(g); setBusqueda(''); }}
+              style={{ flexShrink:0, padding:'6px 12px', borderRadius:'20px', border:'none', cursor:'pointer', fontSize:'11px', fontWeight:'800', textTransform:'uppercase', fontFamily:'inherit', background:grupoSel===g?'#ef4444':'#0d0e14', color:grupoSel===g?'#fff':'#6b7280' }}>
               {GRUPO_EMOJI[g]} {g}
             </button>
           ))}
@@ -126,51 +134,53 @@ function ModalAgregarEjercicio({ biblioteca, misEjerciciosIds, onClose, onSave }
 
         {/* Búsqueda */}
         <input type="text" placeholder="Buscar ejercicio..." value={busqueda} onChange={e => setBusqueda(e.target.value)}
-          style={{ width:'100%', background:'#0d0e14', border:'1px solid #2a2b35', borderRadius:'12px', padding:'10px 14px', color:'#fff', fontSize:'14px', outline:'none', fontFamily:'inherit', boxSizing:'border-box', marginBottom:'12px' }} />
+          style={{ width:'100%', background:'#0d0e14', border:'1px solid #2a2b35', borderRadius:'12px', padding:'10px 14px', color:'#fff', fontSize:'14px', outline:'none', fontFamily:'inherit', boxSizing:'border-box', marginBottom:'10px' }} />
 
-        {/* Lista de ejercicios */}
-        <div style={{ maxHeight:'220px', overflowY:'auto', display:'flex', flexDirection:'column', gap:'6px', marginBottom:'16px' }}>
+        {/* Lista ejercicios */}
+        <div style={{ maxHeight:'220px', overflowY:'auto', display:'flex', flexDirection:'column', gap:'5px', marginBottom:'14px' }}>
           {ejerciciosFiltrados.map(e => {
             const yaAgregado = misEjerciciosIds.includes(e.id);
-            const seleccionado = ejercicioSel?.id === e.id;
+            const esSel = seleccionados.find(s => s.id === e.id);
             return (
-              <button key={e.id} onClick={() => !yaAgregado && setEjercicioSel(seleccionado ? null : e)} disabled={yaAgregado}
-                style={{ background:seleccionado?'rgba(239,68,68,0.15)':yaAgregado?'#0a0a0f':'#0d0e14', border:seleccionado?'1px solid rgba(239,68,68,0.4)':'1px solid #1e2030', borderRadius:'12px', padding:'11px 14px', display:'flex', alignItems:'center', justifyContent:'space-between', cursor:yaAgregado?'default':'pointer', textAlign:'left', fontFamily:'inherit', opacity:yaAgregado?0.4:1 }}>
-                <div>
-                  <div style={{ color:seleccionado?'#ef4444':'#e5e7eb', fontSize:'13px', fontWeight:'700' }}>{e.nombre}</div>
-                  <div style={{ color:'#6b7280', fontSize:'11px', marginTop:'2px' }}>{e.equipamiento}</div>
+              <button key={e.id} onClick={() => !yaAgregado && toggleEjercicio(e)} disabled={yaAgregado}
+                style={{ background:esSel?'rgba(239,68,68,0.12)':yaAgregado?'#0a0a0f':'#0d0e14', border:esSel?'1px solid rgba(239,68,68,0.4)':'1px solid #1e2030', borderRadius:'12px', padding:'10px 14px', display:'flex', alignItems:'center', gap:'12px', cursor:yaAgregado?'default':'pointer', textAlign:'left', fontFamily:'inherit', opacity:yaAgregado?0.4:1 }}>
+                <div style={{ width:'20px', height:'20px', borderRadius:'6px', border:esSel?'none':'2px solid #374151', background:esSel?'#ef4444':'transparent', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                  {esSel && <span style={{ color:'#fff', fontSize:'12px', fontWeight:'900' }}>✓</span>}
                 </div>
-                {yaAgregado ? <span style={{ color:'#6b7280', fontSize:'11px', fontWeight:'700' }}>Ya agregado</span> : seleccionado ? <span style={{ color:'#ef4444', fontSize:'16px' }}>✓</span> : null}
+                <div style={{ flex:1 }}>
+                  <div style={{ color:esSel?'#ef4444':yaAgregado?'#6b7280':'#e5e7eb', fontSize:'13px', fontWeight:'700' }}>{e.nombre}</div>
+                  <div style={{ color:'#6b7280', fontSize:'11px', marginTop:'1px' }}>{e.equipamiento}</div>
+                </div>
+                {yaAgregado && <span style={{ color:'#4b5563', fontSize:'11px', fontWeight:'700', flexShrink:0 }}>En tu rutina</span>}
               </button>
             );
           })}
           {ejerciciosFiltrados.length === 0 && <p style={{ color:'#4b5563', textAlign:'center', padding:'16px', fontSize:'14px' }}>No se encontraron ejercicios</p>}
         </div>
 
-        {/* Selección de días */}
-        {ejercicioSel && (
-          <div style={{ marginBottom:'16px' }}>
-            <div style={{ color:'#6b7280', fontSize:'11px', fontWeight:'700', letterSpacing:'1.2px', textTransform:'uppercase', marginBottom:'10px' }}>¿Qué días lo haces?</div>
-            <div style={{ display:'flex', gap:'6px', flexWrap:'wrap' }}>
-              {DIAS.map(dia => (
-                <button key={dia} onClick={() => toggleDia(dia)}
-                  style={{ padding:'8px 12px', borderRadius:'10px', border:dias.includes(dia)?'1px solid #ef4444':'1px solid #2a2b35', background:dias.includes(dia)?'rgba(239,68,68,0.15)':'#0d0e14', color:dias.includes(dia)?'#ef4444':'#6b7280', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit' }}>
-                  {DIAS_SHORT[dia]}
-                </button>
-              ))}
-            </div>
+        {/* Días */}
+        <div style={{ marginBottom:'14px' }}>
+          <div style={{ color:'#6b7280', fontSize:'11px', fontWeight:'700', letterSpacing:'1.2px', textTransform:'uppercase', marginBottom:'8px' }}>¿Qué días los haces?</div>
+          <div style={{ display:'flex', gap:'6px', flexWrap:'wrap' }}>
+            {DIAS.map(dia => (
+              <button key={dia} onClick={() => toggleDia(dia)}
+                style={{ padding:'8px 12px', borderRadius:'10px', border:dias.includes(dia)?'1px solid #ef4444':'1px solid #2a2b35', background:dias.includes(dia)?'rgba(239,68,68,0.15)':'#0d0e14', color:dias.includes(dia)?'#ef4444':'#6b7280', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit' }}>
+                {DIAS_SHORT[dia]}
+              </button>
+            ))}
           </div>
-        )}
+        </div>
 
-        <button onClick={handleSave} disabled={loading || !ejercicioSel}
-          style={{ width:'100%', background:!ejercicioSel?'#1e2030':'linear-gradient(135deg,#ef4444,#dc2626)', border:'none', borderRadius:'14px', padding:'15px', color:!ejercicioSel?'#4b5563':'#fff', fontSize:'14px', fontWeight:'800', cursor:!ejercicioSel?'default':'pointer', textTransform:'uppercase', fontFamily:'inherit' }}>
-          {loading ? 'Guardando...' : ejercicioSel ? `💾 Agregar "${ejercicioSel.nombre}"` : 'Selecciona un ejercicio'}
+        <button onClick={handleSave} disabled={loading || seleccionados.length===0 || dias.length===0}
+          style={{ width:'100%', background:seleccionados.length===0||dias.length===0?'#1e2030':'linear-gradient(135deg,#ef4444,#dc2626)', border:'none', borderRadius:'14px', padding:'15px', color:seleccionados.length===0||dias.length===0?'#4b5563':'#fff', fontSize:'14px', fontWeight:'800', cursor:seleccionados.length===0||dias.length===0?'default':'pointer', textTransform:'uppercase', fontFamily:'inherit' }}>
+          {loading ? 'Guardando...' : seleccionados.length > 0 ? `💾 Agregar ${seleccionados.length} ejercicio${seleccionados.length>1?'s':''} a mi rutina` : 'Selecciona ejercicios y días'}
         </button>
       </div>
     </div>
   );
 }
 
+// ─── APP PRINCIPAL ────────────────────────────────────────────────────────────
 export default function App() {
   const [session, setSession] = useState(undefined);
   const [perfil, setPerfil] = useState(null);
@@ -204,17 +214,14 @@ export default function App() {
     const { data } = await supabase.from('perfiles').select('*').eq('id', session.user.id).single();
     setPerfil(data || false);
   };
-
   const fetchPerfiles = async () => {
     const { data } = await supabase.from('perfiles').select('*');
     if (data) { const m = {}; data.forEach(p => { m[p.id] = p.nombre; }); setPerfiles(m); }
   };
-
   const fetchBiblioteca = async () => {
     const { data } = await supabase.from('biblioteca_ejercicios').select('*').order('grupo_muscular').order('nombre');
     if (data) setBiblioteca(data);
   };
-
   const fetchMisEjercicios = async () => {
     const { data } = await supabase.from('ejercicios_custom').select('*').eq('user_id', session.user.id).order('creado_en');
     if (data) {
@@ -223,12 +230,10 @@ export default function App() {
       if (hoy.length > 0) setSelectedEjId(hoy[0].id);
     }
   };
-
   const fetchHistorial = async () => {
     const { data } = await supabase.from('historial_v2').select('*').eq('user_id', session.user.id).order('creado_en', { ascending: false });
     if (data) setHistorial(data);
   };
-
   const fetchRankingPorEjercicio = async (nombre) => {
     if (!nombre) return;
     setLoadingRanking(true);
@@ -240,19 +245,15 @@ export default function App() {
     }
     setLoadingRanking(false);
   };
-
   const handleAgregarEjercicio = async ({ biblioteca_id, nombre, grupo_muscular, equipamiento, dias }) => {
-    const { error } = await supabase.from('ejercicios_custom').insert([{ user_id: session.user.id, biblioteca_id, nombre, grupo_muscular, equipamiento, dias }]);
-    if (error) { alert(error.message); return; }
+    await supabase.from('ejercicios_custom').insert([{ user_id: session.user.id, biblioteca_id, nombre, grupo_muscular, equipamiento: equipamiento || '', dias }]);
     fetchMisEjercicios();
   };
-
   const handleEliminarEjercicio = async (id) => {
     if (!confirm('¿Eliminar este ejercicio de tu rutina?')) return;
     await supabase.from('ejercicios_custom').delete().eq('id', id);
     fetchMisEjercicios();
   };
-
   const handleGuardarSerie = async (e) => {
     e.preventDefault();
     if (!selectedEjId || !peso || !reps) { alert('Completa todos los campos.'); return; }
@@ -266,10 +267,15 @@ export default function App() {
   };
 
   if (session === undefined || (session && perfil === null)) {
-    return <div style={{ minHeight:'100vh', background:'#0a0a0f', display:'flex', alignItems:'center', justifyContent:'center' }}><div style={{ width:'40px', height:'40px', border:'3px solid #ef4444', borderTopColor:'transparent', borderRadius:'50%', animation:'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>;
+    return (
+      <div style={{ minHeight:'100vh', background:'#0a0a0f', display:'flex', alignItems:'center', justifyContent:'center' }}>
+        <div style={{ width:'40px', height:'40px', border:'3px solid #ef4444', borderTopColor:'transparent', borderRadius:'50%', animation:'spin 0.8s linear infinite' }} />
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      </div>
+    );
   }
   if (!session) return <LoginScreen />;
-  if (perfil === false) return <SetupNombre userId={session.user.id} onDone={(n) => { setPerfil({ nombre: n }); fetchPerfiles(); }} />;
+  if (perfil === false) return <SetupNombre userId={session.user.id} email={session.user.email} onDone={(n) => { setPerfil({ nombre: n }); fetchPerfiles(); }} />;
 
   const ejerciciosHoy = misEjercicios.filter(e => e.dias?.includes(diaHoy));
   const ejercicioSelObj = misEjercicios.find(e => e.id === parseInt(selectedEjId));
@@ -277,7 +283,6 @@ export default function App() {
   const hoy = new Date().toDateString();
   const seriesHoy = historial.filter(r => new Date(r.creado_en).toDateString() === hoy);
   const misEjerciciosIds = misEjercicios.map(e => e.biblioteca_id).filter(Boolean);
-  const todosNombres = [...new Set(historial.map(r => r.ejercicio_nombre).filter(Boolean))];
   const gruposConEjercicios = ['Todos', ...new Set(misEjercicios.map(e => e.grupo_muscular).filter(Boolean))];
   const ejerciciosFiltrados = filtroGrupo === 'Todos' ? misEjercicios : misEjercicios.filter(e => e.grupo_muscular === filtroGrupo);
 
@@ -311,7 +316,7 @@ export default function App() {
           <div>
             <div style={{ color:'#6b7280', fontSize:'10px', fontWeight:'700', letterSpacing:'1.5px', textTransform:'uppercase', marginBottom:'3px' }}>Hoy es {diaHoy}</div>
             <div style={{ color:'#fff', fontSize:'15px', fontWeight:'800' }}>
-              {ejerciciosHoy.length > 0 ? `${ejerciciosHoy.length} ejercicio${ejerciciosHoy.length > 1 ? 's' : ''} programado${ejerciciosHoy.length > 1 ? 's' : ''}` : 'Sin ejercicios — ¡día libre! 😴'}
+              {ejerciciosHoy.length > 0 ? `${ejerciciosHoy.length} ejercicio${ejerciciosHoy.length>1?'s':''} programado${ejerciciosHoy.length>1?'s':''}` : 'Sin ejercicios — ¡día libre! 😴'}
             </div>
             {ejerciciosHoy.length > 0 && (
               <div style={{ display:'flex', gap:'4px', marginTop:'6px', flexWrap:'wrap' }}>
@@ -338,7 +343,7 @@ export default function App() {
           ))}
         </div>
 
-        {/* ═══ RUTINA ═══ */}
+        {/* RUTINA */}
         {activeTab === 'rutina' && (
           <>
             {misEjercicios.length === 0 ? (
@@ -358,16 +363,8 @@ export default function App() {
                       <label style={{ display:'block', color:'#6b7280', fontSize:'11px', fontWeight:'700', letterSpacing:'1px', textTransform:'uppercase', marginBottom:'8px' }}>Ejercicio</label>
                       <select value={selectedEjId} onChange={e => setSelectedEjId(e.target.value)}
                         style={{ width:'100%', background:'#0d0e14', border:'1px solid #2a2b35', borderRadius:'12px', padding:'12px 14px', color:'#fff', fontSize:'14px', outline:'none', fontFamily:'inherit', boxSizing:'border-box' }}>
-                        {ejerciciosHoy.length > 0 && (
-                          <optgroup label={`— Hoy (${diaHoy}) —`}>
-                            {ejerciciosHoy.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-                          </optgroup>
-                        )}
-                        {misEjercicios.filter(e => !e.dias?.includes(diaHoy)).length > 0 && (
-                          <optgroup label="— Otros días —">
-                            {misEjercicios.filter(e => !e.dias?.includes(diaHoy)).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-                          </optgroup>
-                        )}
+                        {ejerciciosHoy.length > 0 && <optgroup label={`— Hoy (${diaHoy}) —`}>{ejerciciosHoy.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</optgroup>}
+                        {misEjercicios.filter(e => !e.dias?.includes(diaHoy)).length > 0 && <optgroup label="— Otros días —">{misEjercicios.filter(e => !e.dias?.includes(diaHoy)).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</optgroup>}
                       </select>
                     </div>
                     {ultimoPropio && (
@@ -380,7 +377,7 @@ export default function App() {
                       </div>
                     )}
                     <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'10px' }}>
-                      {[{ label:'Peso (kg)', val:peso, set:setPeso, step:'any' },{ label:'Reps', val:reps, set:setReps, step:'1' }].map(({ label, val, set, step }) => (
+                      {[{label:'Peso (kg)',val:peso,set:setPeso,step:'any'},{label:'Reps',val:reps,set:setReps,step:'1'}].map(({label,val,set,step}) => (
                         <div key={label}>
                           <label style={{ display:'block', color:'#6b7280', fontSize:'11px', fontWeight:'700', letterSpacing:'1px', textTransform:'uppercase', marginBottom:'8px' }}>{label}</label>
                           <input type="number" step={step} placeholder="0" value={val} onChange={e => set(e.target.value)}
@@ -426,14 +423,13 @@ export default function App() {
           </>
         )}
 
-        {/* ═══ MIS EJERCICIOS ═══ */}
+        {/* MIS EJERCICIOS */}
         {activeTab === 'ejercicios' && (
           <>
             <button onClick={() => setShowModal(true)}
               style={{ width:'100%', background:'linear-gradient(135deg,#ef4444,#dc2626)', border:'none', borderRadius:'14px', padding:'15px', color:'#fff', fontSize:'14px', fontWeight:'800', cursor:'pointer', textTransform:'uppercase', fontFamily:'inherit', marginBottom:'14px', display:'flex', alignItems:'center', justifyContent:'center', gap:'8px' }}>
               ➕ Agregar Ejercicio a mi Rutina
             </button>
-
             {misEjercicios.length === 0 ? (
               <div style={C({ textAlign:'center', padding:'40px 20px' })}>
                 <div style={{ fontSize:'48px', marginBottom:'12px' }}>📋</div>
@@ -441,7 +437,6 @@ export default function App() {
               </div>
             ) : (
               <>
-                {/* Filtro por grupo */}
                 <div style={{ display:'flex', gap:'6px', overflowX:'auto', paddingBottom:'8px', marginBottom:'12px' }}>
                   {gruposConEjercicios.map(g => (
                     <button key={g} onClick={() => setFiltroGrupo(g)}
@@ -450,7 +445,6 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-
                 {DIAS.map(dia => {
                   const ejs = ejerciciosFiltrados.filter(e => e.dias?.includes(dia));
                   if (ejs.length === 0) return null;
@@ -480,14 +474,14 @@ export default function App() {
           </>
         )}
 
-        {/* ═══ HISTORIAL ═══ */}
+        {/* HISTORIAL */}
         {activeTab === 'historial' && (
           <>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'10px', marginBottom:'14px' }}>
               {[
                 { label:'Total Series', value:historial.length, icon:'📋', color:'#3b82f6' },
-                { label:'Volumen Total', value:historial.reduce((s,r) => s+r.peso*r.repeticiones,0) > 1000 ? Math.round(historial.reduce((s,r) => s+r.peso*r.repeticiones,0)/1000)+'k kg' : Math.round(historial.reduce((s,r) => s+r.peso*r.repeticiones,0))+'kg', icon:'⚡', color:'#f59e0b' },
-              ].map(({ label, value, icon, color }) => (
+                { label:'Volumen Total', value:historial.reduce((s,r)=>s+r.peso*r.repeticiones,0)>1000?Math.round(historial.reduce((s,r)=>s+r.peso*r.repeticiones,0)/1000)+'k kg':Math.round(historial.reduce((s,r)=>s+r.peso*r.repeticiones,0))+'kg', icon:'⚡', color:'#f59e0b' },
+              ].map(({label,value,icon,color}) => (
                 <div key={label} style={{ background:'#16171f', border:'1px solid #1e2030', borderRadius:'16px', padding:'16px' }}>
                   <div style={{ fontSize:'22px', marginBottom:'6px' }}>{icon}</div>
                   <div style={{ fontSize:'22px', fontWeight:'900', color }}>{value}</div>
@@ -517,7 +511,7 @@ export default function App() {
           </>
         )}
 
-        {/* ═══ RANKING ═══ */}
+        {/* RANKING */}
         {activeTab === 'ranking' && (
           <div style={C()}>
             <div style={SL}><span>🌍</span> Ranking Global por Ejercicio</div>
@@ -531,7 +525,6 @@ export default function App() {
                 return <optgroup key={g} label={`── ${g} ──`}>{ejs.map(e => <option key={e.id} value={e.nombre}>{e.nombre}</option>)}</optgroup>;
               })}
             </select>
-
             {loadingRanking ? (
               <div style={{ textAlign:'center', padding:'20px', color:'#6b7280' }}>Cargando...</div>
             ) : rankingEjercicio && rankingData.length > 0 ? (
@@ -542,7 +535,7 @@ export default function App() {
                 const maxPr = rankingData[0][1];
                 return (
                   <div key={uid} style={{ display:'flex', alignItems:'center', gap:'12px', background:isMe?'rgba(239,68,68,0.08)':'#0d0e14', border:isMe?'1px solid rgba(239,68,68,0.2)':'1px solid transparent', borderRadius:'12px', padding:'12px 14px', marginBottom:'8px' }}>
-                    <span style={{ fontSize:'22px', flexShrink:0 }}>{medals[i] || `#${i+1}`}</span>
+                    <span style={{ fontSize:'22px', flexShrink:0 }}>{medals[i]||`#${i+1}`}</span>
                     <div style={{ flex:1 }}>
                       <div style={{ display:'flex', alignItems:'center', gap:'6px', marginBottom:'5px' }}>
                         <span style={{ fontWeight:'800', fontSize:'14px', color:isMe?'#ef4444':USER_COLORS[i%USER_COLORS.length] }}>{nombre}</span>
